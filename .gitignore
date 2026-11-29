@@ -1,0 +1,5 @@
+warehouse_optimizer
+*.o
+*.out
+*.exe
+.DS_Store

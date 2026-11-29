@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Warehouse Order Picking Optimizer (C11 Project 36)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f4f6f8;
+      color: #1f2937;
+      line-height: 1.5;
+    }
+    header {
+      background: #1b3a4b;
+      color: #ffffff;
+      padding: 16px 20px;
+      border-bottom: 4px solid #d97706;
+    }
+    header h1 {
+      margin: 0 0 4px 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+    header p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 18px auto;
+      padding: 0 16px 32px 16px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 10px;
+    }
+    .tab-btn {
+      background: #ffffff;
+      color: #1f2937;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 8px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #1b3a4b;
+      color: #ffffff;
+      border-color: #1b3a4b;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-top: 3px solid #1b3a4b;
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+    .stat-card.accent { border-top-color: #d97706; }
+    .stat-label { font-size: 0.82rem; color: #4b5563; }
+    .stat-value { font-size: 1.4rem; font-weight: 700; color: #111827; margin: 2px 0; }
+    .stat-sub { font-size: 0.8rem; color: #6b7280; }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 1.08rem;
+      color: #1b3a4b;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 6px;
+    }
+    .bar-row { margin-bottom: 10px; }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      background: #e5e7eb;
+      height: 18px;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: #1b3a4b;
+      border-radius: 4px;
+      transition: width 0.25s ease;
+    }
+    .bar-fill.base { background: #64748b; }
+    .bar-fill.sav { background: #d97706; }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    label { font-size: 0.88rem; font-weight: 600; color: #374151; }
+    select, input[type="number"], input[type="text"] {
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      background: #ffffff;
+    }
+    button.btn {
+      background: #1b3a4b;
+      color: #ffffff;
+      border: none;
+      border-radius: 4px;
+      padding: 7px 13px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn.secondary {
+      background: #e5e7eb;
+      color: #1f2937;
+    }
+    button.btn.amber {
+      background: #d97706;
+      color: #ffffff;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+    canvas {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: #f8fafc;
+      display: block;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    th {
+      background: #f1f5f9;
+      color: #1b3a4b;
+      font-weight: 700;
+    }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .table-wrap { overflow-x: auto; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .badge.good { background: #fef3c7; color: #92400e; }
+    .status-msg {
+      margin-top: 8px;
+      font-size: 0.86rem;
+      color: #0f5132;
+      background: #d1e7dd;
+      border: 1px solid #badbcc;
+      padding: 6px 10px;
+      border-radius: 4px;
+      display: none;
+    }
+    .status-msg.show { display: block; }
+    footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: #6b7280;
+      margin-top: 18px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Project 36: Warehouse Order Picking Optimizer</h1>
+    <p>C11 Batching &amp; Routing Engine (1,000-Order Dataset) &bull; Manhattan Distance, Nearest-Neighbor &amp; Clarke-Wright Savings</p>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tab-bench-btn">1,000-Order C11 Results</button>
+      <button type="button" class="tab-btn" id="tab-sim-btn">Live Order Simulator</button>
+      <button type="button" class="tab-btn" id="tab-data-btn">Catalog &amp; Sample Orders</button>
+    </div>
+
+    <!-- TAB 1: 1000-ORDER C11 RESULTS -->
+    <section class="tab-panel active" id="panel-bench">
+      <div class="stats-grid" id="summary-cards"></div>
+
+      <div class="card">
+        <h2>Strategy Comparison (1,000 Customer Orders Executed in C11)</h2>
+        <div id="comparison-bars"></div>
+        <div class="table-wrap" style="margin-top: 12px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Strategy</th>
+                <th class="num">Pick Runs</th>
+                <th class="num">Total Stops</th>
+                <th class="num">Total Distance (m)</th>
+                <th class="num">Est. Time (min)</th>
+                <th class="num">Distance Saved</th>
+              </tr>
+            </thead>
+            <tbody id="summary-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2D Warehouse Grid &amp; Batch Route Visualizer (C11 Output)</h2>
+        <div class="controls-row">
+          <label for="batch-select">Select Batch:</label>
+          <select id="batch-select"></select>
+          <label for="algo-select">Routing Heuristic:</label>
+          <select id="algo-select">
+            <option value="sav">Clarke-Wright Savings</option>
+            <option value="nn">Nearest-Neighbor</option>
+          </select>
+          <span class="badge good" id="batch-meta-badge"></span>
+        </div>
+
+        <div class="two-col">
+          <div>
+            <canvas id="warehouse-canvas" width="580" height="360"></canvas>
+            <p style="font-size: 0.8rem; color: #4b5563; margin: 6px 0 0 0;">
+              Grid: 6 Aisles (3.0 m spacing) &times; 8 Shelves (2.0 m spacing). Blue = Depot (0,0), Amber = Active Pick Stops, Dashed = Return leg.
+            </p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Step</th>
+                  <th>SKU</th>
+                  <th>Location</th>
+                  <th class="num">Qty</th>
+                </tr>
+              </thead>
+              <tbody id="route-steps-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVE ORDER SIMULATOR -->
+    <section class="tab-panel" id="panel-sim">
+      <div class="card">
+        <h2>Interactive Batching &amp; Routing Sandbox</h2>
+        <p style="font-size: 0.88rem; color: #4b5563; margin-top: 0;">
+          Adjust picker cart limits or add custom orders below to run the same First-Fit Decreasing (FFD) batching + Nearest-Neighbor &amp; Savings algorithms directly in the browser.
+        </p>
+        <div class="controls-row">
+          <label for="sim-max-w">Max Weight (kg):</label>
+          <input type="number" id="sim-max-w" value="25" min="5" max="100" step="1" style="width: 78px;">
+          <label for="sim-max-v">Max Volume (L):</label>
+          <input type="number" id="sim-max-v" value="60" min="10" max="200" step="5" style="width: 78px;">
+          <button type="button" class="btn amber" id="sim-run-btn">Run Optimizer</button>
+          <button type="button" class="btn secondary" id="sim-random-btn">Load 12 Sample Orders</button>
+          <button type="button" class="btn secondary" id="sim-clear-btn">Clear Orders</button>
+        </div>
+
+        <div class="controls-row" style="padding-top: 8px; border-top: 1px solid #e5e7eb;">
+          <label for="add-sku-select">Add Order Item:</label>
+          <select id="add-sku-select"></select>
+          <label for="add-qty-input">Qty:</label>
+          <input type="number" id="add-qty-input" value="1" min="1" max="5" style="width: 62px;">
+          <button type="button" class="btn" id="add-order-btn">Add as New Order</button>
+        </div>
+        <div id="sim-status" class="status-msg"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h2>Active Simulator Orders (<span id="sim-order-count">0</span>)</h2>
+          <div class="table-wrap" style="max-height: 290px; overflow-y: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Items</th>
+                  <th class="num">Wt (kg)</th>
+                  <th class="num">Vol (L)</th>
+                </tr>
+              </thead>
+              <tbody id="sim-orders-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Live Simulation Results</h2>
+          <div id="sim-results-box" style="font-size: 0.9rem;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CATALOG & DATASET -->
+    <section class="tab-panel" id="panel-data">
+      <div class="card">
+        <h2>Warehouse Product Catalog (data/products.csv &mdash; 24 SKUs)</h2>
+        <div class="controls-row">
+          <label for="catalog-search">Filter Product:</label>
+          <input type="text" id="catalog-search" placeholder="Search by ID or name...">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Product Name</th>
+                <th>Aisle</th>
+                <th>Shelf</th>
+                <th class="num">Weight (kg)</th>
+                <th class="num">Volume (L)</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Sample Orders from data/orders_1000.csv (First 30 of 1,000)</h2>
+        <div class="table-wrap" style="max-height: 300px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Line Items (SKU &times; Qty)</th>
+                <th class="num">Total Wt (kg)</th>
+                <th class="num">Total Vol (L)</th>
+              </tr>
+            </thead>
+            <tbody id="sample-orders-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Project 36 &bull; PPS C11 Coursework &bull; Runs offline or via GitHub Pages (Static HTML/JS + C11 Backend Engine)
+    </footer>
+  </div>
+
+  <script>
+    const C_RESULTS = {"sample_batches": [{"batch_id": 1, "orders": [1598], "weight_kg": 24.7, "volume_l": 31.8, "stops": 4, "nn_dist": 58.0, "sav_dist": 58.0, "nn_route": [{"id": 102, "a": 1, "s": 5, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 2}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 124, "a": 5, "s": 7, "q": 1}], "sav_route": [{"id": 102, "a": 1, "s": 5, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 124, "a": 5, "s": 7, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 2}]}, {"batch_id": 2, "orders": [1438], "weight_kg": 24.5, "volume_l": 33.0, "stops": 3, "nn_dist": 46.0, "sav_dist": 46.0, "nn_route": [{"id": 101, "a": 1, "s": 2, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 3}], "sav_route": [{"id": 101, "a": 1, "s": 2, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 3}]}, {"batch_id": 3, "orders": [1467], "weight_kg": 24.2, "volume_l": 34.0, "stops": 3, "nn_dist": 58.0, "sav_dist": 58.0, "nn_route": [{"id": 104, "a": 2, "s": 6, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 109, "a": 5, "s": 2, "q": 2}], "sav_route": [{"id": 109, "a": 5, "s": 2, "q": 2}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 104, "a": 2, "s": 6, "q": 1}]}, {"batch_id": 4, "orders": [1626, 1689], "weight_kg": 25.0, "volume_l": 36.8, "stops": 4, "nn_dist": 58.0, "sav_dist": 58.0, "nn_route": [{"id": 122, "a": 5, "s": 1, "q": 1}, {"id": 109, "a": 5, "s": 2, "q": 3}, {"id": 120, "a": 4, "s": 4, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 2}], "sav_route": [{"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 120, "a": 4, "s": 4, "q": 1}, {"id": 109, "a": 5, "s": 2, "q": 3}, {"id": 122, "a": 5, "s": 1, "q": 1}]}, {"batch_id": 5, "orders": [1464, 1126], "weight_kg": 25.0, "volume_l": 41.5, "stops": 6, "nn_dist": 62.0, "sav_dist": 58.0, "nn_route": [{"id": 105, "a": 3, "s": 2, "q": 1}, {"id": 112, "a": 4, "s": 1, "q": 2}, {"id": 109, "a": 5, "s": 2, "q": 2}, {"id": 119, "a": 3, "s": 6, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 114, "a": 1, "s": 7, "q": 1}], "sav_route": [{"id": 112, "a": 4, "s": 1, "q": 2}, {"id": 109, "a": 5, "s": 2, "q": 2}, {"id": 105, "a": 3, "s": 2, "q": 1}, {"id": 119, "a": 3, "s": 6, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 114, "a": 1, "s": 7, "q": 1}]}, {"batch_id": 6, "orders": [1488, 1291], "weight_kg": 25.0, "volume_l": 40.5, "stops": 7, "nn_dist": 70.0, "sav_dist": 66.0, "nn_route": [{"id": 101, "a": 1, "s": 2, "q": 1}, {"id": 105, "a": 3, "s": 2, "q": 1}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 120, "a": 4, "s": 4, "q": 1}, {"id": 110, "a": 5, "s": 5, "q": 3}, {"id": 109, "a": 5, "s": 2, "q": 2}, {"id": 106, "a": 3, "s": 7, "q": 1}], "sav_route": [{"id": 101, "a": 1, "s": 2, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 1}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 120, "a": 4, "s": 4, "q": 1}, {"id": 110, "a": 5, "s": 5, "q": 3}, {"id": 109, "a": 5, "s": 2, "q": 2}, {"id": 105, "a": 3, "s": 2, "q": 1}]}, {"batch_id": 7, "orders": [1558, 1259], "weight_kg": 25.0, "volume_l": 40.2, "stops": 6, "nn_dist": 58.0, "sav_dist": 58.0, "nn_route": [{"id": 101, "a": 1, "s": 2, "q": 2}, {"id": 117, "a": 3, "s": 1, "q": 1}, {"id": 112, "a": 4, "s": 1, "q": 1}, {"id": 109, "a": 5, "s": 2, "q": 3}, {"id": 120, "a": 4, "s": 4, "q": 1}, {"id": 108, "a": 4, "s": 6, "q": 1}], "sav_route": [{"id": 101, "a": 1, "s": 2, "q": 2}, {"id": 117, "a": 3, "s": 1, "q": 1}, {"id": 120, "a": 4, "s": 4, "q": 1}, {"id": 108, "a": 4, "s": 6, "q": 1}, {"id": 109, "a": 5, "s": 2, "q": 3}, {"id": 112, "a": 4, "s": 1, "q": 1}]}, {"batch_id": 8, "orders": [1345, 1032], "weight_kg": 25.0, "volume_l": 44.7, "stops": 6, "nn_dist": 58.0, "sav_dist": 58.0, "nn_route": [{"id": 103, "a": 2, "s": 1, "q": 2}, {"id": 115, "a": 2, "s": 2, "q": 2}, {"id": 109, "a": 5, "s": 2, "q": 3}, {"id": 110, "a": 5, "s": 5, "q": 2}, {"id": 108, "a": 4, "s": 6, "q": 1}, {"id": 114, "a": 1, "s": 7, "q": 3}], "sav_route": [{"id": 114, "a": 1, "s": 7, "q": 3}, {"id": 108, "a": 4, "s": 6, "q": 1}, {"id": 110, "a": 5, "s": 5, "q": 2}, {"id": 109, "a": 5, "s": 2, "q": 3}, {"id": 115, "a": 2, "s": 2, "q": 2}, {"id": 103, "a": 2, "s": 1, "q": 2}]}, {"batch_id": 9, "orders": [1938, 1204], "weight_kg": 25.0, "volume_l": 34.0, "stops": 6, "nn_dist": 58.0, "sav_dist": 58.0, "nn_route": [{"id": 113, "a": 1, "s": 1, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 2}, {"id": 106, "a": 3, "s": 7, "q": 1}, {"id": 124, "a": 5, "s": 7, "q": 1}, {"id": 123, "a": 5, "s": 4, "q": 1}, {"id": 109, "a": 5, "s": 2, "q": 1}], "sav_route": [{"id": 109, "a": 5, "s": 2, "q": 1}, {"id": 123, "a": 5, "s": 4, "q": 1}, {"id": 124, "a": 5, "s": 7, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 2}, {"id": 113, "a": 1, "s": 1, "q": 1}]}, {"batch_id": 10, "orders": [1915, 1492], "weight_kg": 25.0, "volume_l": 38.7, "stops": 6, "nn_dist": 58.0, "sav_dist": 58.0, "nn_route": [{"id": 103, "a": 2, "s": 1, "q": 3}, {"id": 112, "a": 4, "s": 1, "q": 1}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 123, "a": 5, "s": 4, "q": 3}, {"id": 104, "a": 2, "s": 6, "q": 2}, {"id": 116, "a": 2, "s": 7, "q": 1}], "sav_route": [{"id": 104, "a": 2, "s": 6, "q": 2}, {"id": 116, "a": 2, "s": 7, "q": 1}, {"id": 123, "a": 5, "s": 4, "q": 3}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 112, "a": 4, "s": 1, "q": 1}, {"id": 103, "a": 2, "s": 1, "q": 3}]}, {"batch_id": 11, "orders": [1429, 1834], "weight_kg": 25.0, "volume_l": 33.1, "stops": 6, "nn_dist": 52.0, "sav_dist": 58.0, "nn_route": [{"id": 103, "a": 2, "s": 1, "q": 3}, {"id": 105, "a": 3, "s": 2, "q": 2}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 114, "a": 1, "s": 7, "q": 1}, {"id": 102, "a": 1, "s": 5, "q": 2}], "sav_route": [{"id": 102, "a": 1, "s": 5, "q": 2}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 114, "a": 1, "s": 7, "q": 1}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 105, "a": 3, "s": 2, "q": 2}, {"id": 103, "a": 2, "s": 1, "q": 3}]}, {"batch_id": 12, "orders": [1513, 1117], "weight_kg": 24.9, "volume_l": 38.3, "stops": 7, "nn_dist": 58.0, "sav_dist": 58.0, "nn_route": [{"id": 113, "a": 1, "s": 1, "q": 1}, {"id": 115, "a": 2, "s": 2, "q": 1}, {"id": 120, "a": 4, "s": 4, "q": 1}, {"id": 123, "a": 5, "s": 4, "q": 1}, {"id": 110, "a": 5, "s": 5, "q": 2}, {"id": 124, "a": 5, "s": 7, "q": 3}, {"id": 106, "a": 3, "s": 7, "q": 2}], "sav_route": [{"id": 113, "a": 1, "s": 1, "q": 1}, {"id": 115, "a": 2, "s": 2, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 124, "a": 5, "s": 7, "q": 3}, {"id": 110, "a": 5, "s": 5, "q": 2}, {"id": 123, "a": 5, "s": 4, "q": 1}, {"id": 120, "a": 4, "s": 4, "q": 1}]}, {"batch_id": 13, "orders": [1486, 1104], "weight_kg": 25.0, "volume_l": 36.0, "stops": 6, "nn_dist": 58.0, "sav_dist": 58.0, "nn_route": [{"id": 103, "a": 2, "s": 1, "q": 1}, {"id": 112, "a": 4, "s": 1, "q": 1}, {"id": 122, "a": 5, "s": 1, "q": 1}, {"id": 119, "a": 3, "s": 6, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 104, "a": 2, "s": 6, "q": 2}], "sav_route": [{"id": 103, "a": 2, "s": 1, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 2}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 119, "a": 3, "s": 6, "q": 1}, {"id": 122, "a": 5, "s": 1, "q": 1}, {"id": 112, "a": 4, "s": 1, "q": 1}]}, {"batch_id": 14, "orders": [1692, 1005], "weight_kg": 25.0, "volume_l": 37.0, "stops": 7, "nn_dist": 52.0, "sav_dist": 52.0, "nn_route": [{"id": 103, "a": 2, "s": 1, "q": 1}, {"id": 117, "a": 3, "s": 1, "q": 2}, {"id": 105, "a": 3, "s": 2, "q": 1}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 111, "a": 2, "s": 4, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 116, "a": 2, "s": 7, "q": 1}], "sav_route": [{"id": 103, "a": 2, "s": 1, "q": 1}, {"id": 117, "a": 3, "s": 1, "q": 2}, {"id": 105, "a": 3, "s": 2, "q": 1}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 116, "a": 2, "s": 7, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 111, "a": 2, "s": 4, "q": 1}]}, {"batch_id": 15, "orders": [1357, 1275], "weight_kg": 25.0, "volume_l": 34.4, "stops": 6, "nn_dist": 62.0, "sav_dist": 58.0, "nn_route": [{"id": 101, "a": 1, "s": 2, "q": 1}, {"id": 115, "a": 2, "s": 2, "q": 2}, {"id": 103, "a": 2, "s": 1, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 116, "a": 2, "s": 7, "q": 1}, {"id": 124, "a": 5, "s": 7, "q": 1}], "sav_route": [{"id": 101, "a": 1, "s": 2, "q": 1}, {"id": 124, "a": 5, "s": 7, "q": 1}, {"id": 116, "a": 2, "s": 7, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 115, "a": 2, "s": 2, "q": 2}, {"id": 103, "a": 2, "s": 1, "q": 1}]}, {"batch_id": 16, "orders": [1059, 1087], "weight_kg": 25.0, "volume_l": 38.2, "stops": 5, "nn_dist": 54.0, "sav_dist": 54.0, "nn_route": [{"id": 101, "a": 1, "s": 2, "q": 4}, {"id": 111, "a": 2, "s": 4, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 1}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 109, "a": 5, "s": 2, "q": 1}], "sav_route": [{"id": 101, "a": 1, "s": 2, "q": 4}, {"id": 104, "a": 2, "s": 6, "q": 1}, {"id": 111, "a": 2, "s": 4, "q": 1}, {"id": 107, "a": 4, "s": 3, "q": 1}, {"id": 109, "a": 5, "s": 2, "q": 1}]}, {"batch_id": 17, "orders": [1422, 1048], "weight_kg": 25.0, "volume_l": 33.0, "stops": 7, "nn_dist": 58.0, "sav_dist": 52.0, "nn_route": [{"id": 103, "a": 2, "s": 1, "q": 1}, {"id": 117, "a": 3, "s": 1, "q": 1}, {"id": 118, "a": 3, "s": 4, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 116, "a": 2, "s": 7, "q": 1}, {"id": 121, "a": 4, "s": 7, "q": 1}, {"id": 102, "a": 1, "s": 5, "q": 1}], "sav_route": [{"id": 102, "a": 1, "s": 5, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 116, "a": 2, "s": 7, "q": 1}, {"id": 121, "a": 4, "s": 7, "q": 1}, {"id": 118, "a": 3, "s": 4, "q": 1}, {"id": 117, "a": 3, "s": 1, "q": 1}, {"id": 103, "a": 2, "s": 1, "q": 1}]}, {"batch_id": 18, "orders": [1966, 1332], "weight_kg": 25.0, "volume_l": 36.5, "stops": 5, "nn_dist": 62.0, "sav_dist": 58.0, "nn_route": [{"id": 101, "a": 1, "s": 2, "q": 3}, {"id": 122, "a": 5, "s": 1, "q": 1}, {"id": 110, "a": 5, "s": 5, "q": 1}, {"id": 124, "a": 5, "s": 7, "q": 1}, {"id": 106, "a": 3, "s": 7, "q": 2}], "sav_route": [{"id": 101, "a": 1, "s": 2, "q": 3}, {"id": 106, "a": 3, "s": 7, "q": 2}, {"id": 124, "a": 5, "s": 7, "q": 1}, {"id": 110, "a": 5, "s": 5, "q": 1}, {"id": 122, "a": 5, "s": 1, "q": 1}]}, {"batch_id": 19, "orders": [1362, 1412], "weight_kg": 25.0, "volume_l": 40.1, "stops": 6, "nn_dist": 56.0, "sav_dist": 52.0, "nn_route": [{"id": 115, "a": 2, "s": 2, "q": 1}, {"id": 111, "a": 2, "s": 4, "q": 1}, {"id": 118, "a": 3, "s": 4, "q": 1}, {"id": 107, "a": 4, "s": 3, "q": 2}, {"id": 121, "a": 4, "s": 7, "q": 2}, {"id": 106, "a": 3, "s": 7, "q": 3}], "sav_route": [{"id": 107, "a": 4, "s": 3, "q": 2}, {"id": 121, "a": 4, "s": 7, "q": 2}, {"id": 106, "a": 3, "s": 7, "q": 3}, {"id": 118, "a": 3, "s": 4, "q": 1}, {"id": 111, "a": 2, "s": 4, "q": 1}, {"id": 115, "a": 2, "s": 2, "q": 1}]}, {"batch_id": 20, "orders": [1641, 1387], "weight_kg": 25.0, "volume_l": 36.8, "stops": 6, "nn_dist": 62.0, "sav_dist": 58.0, "nn_route": [{"id": 101, "a": 1, "s": 2, "q": 1}, {"id": 114, "a": 1, "s": 7, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 112, "a": 4, "s": 1, "q": 1}, {"id": 122, "a": 5, "s": 1, "q": 1}, {"id": 109, "a": 5, "s": 2, "q": 1}], "sav_route": [{"id": 101, "a": 1, "s": 2, "q": 1}, {"id": 114, "a": 1, "s": 7, "q": 1}, {"id": 104, "a": 2, "s": 6, "q": 3}, {"id": 109, "a": 5, "s": 2, "q": 1}, {"id": 122, "a": 5, "s": 1, "q": 1}, {"id": 112, "a": 4, "s": 1, "q": 1}]}], "summary": {"products": 24, "orders": 1000, "skipped_orders": 4, "max_weight_kg": 25.0, "max_volume_l": 60.0, "single_runs": 1000, "single_stops": 3033, "single_dist_m": 49876.0, "single_time_min": 1450.97, "batch_runs": 339, "batch_stops": 2584, "nn_dist_m": 21680.0, "nn_time_min": 947.11, "nn_dist_saved_pct": 56.5, "sav_dist_m": 20988.0, "sav_time_min": 937.5, "sav_dist_saved_pct": 57.9, "runtime_ms": 2.53}};
+    const PRODUCTS = [{"id": 101, "name": "Hydraulic Valve", "a": 1, "s": 2, "w": 3.2, "v": 4.5}, {"id": 102, "name": "Steel Bearing Kit", "a": 1, "s": 5, "w": 2.5, "v": 2.0}, {"id": 103, "name": "Optical Sensor", "a": 2, "s": 1, "w": 0.8, "v": 1.5}, {"id": 104, "name": "Servo Motor 24V", "a": 2, "s": 6, "w": 4.8, "v": 6.0}, {"id": 105, "name": "Thermal Paste Pack", "a": 3, "s": 2, "w": 0.6, "v": 1.0}, {"id": 106, "name": "Copper Wire Spool", "a": 3, "s": 7, "w": 5.5, "v": 7.5}, {"id": 107, "name": "Relay Module", "a": 4, "s": 3, "w": 1.1, "v": 2.2}, {"id": 108, "name": "Aluminum Bracket", "a": 4, "s": 6, "w": 2.9, "v": 5.0}, {"id": 109, "name": "Power Supply 48V", "a": 5, "s": 2, "w": 4.2, "v": 6.5}, {"id": 110, "name": "PLC Controller", "a": 5, "s": 5, "w": 1.9, "v": 3.8}, {"id": 111, "name": "Pneumatic Hose", "a": 2, "s": 4, "w": 2.1, "v": 5.5}, {"id": 112, "name": "Safety Goggles Box", "a": 4, "s": 1, "w": 1.4, "v": 4.0}, {"id": 113, "name": "Hex Bolt Assortment", "a": 1, "s": 1, "w": 1.8, "v": 1.6}, {"id": 114, "name": "Cooling Fan 120mm", "a": 1, "s": 7, "w": 0.9, "v": 2.4}, {"id": 115, "name": "Stepper Driver", "a": 2, "s": 2, "w": 0.7, "v": 1.2}, {"id": 116, "name": "Linear Rail 500mm", "a": 2, "s": 7, "w": 3.6, "v": 5.2}, {"id": 117, "name": "Circuit Breaker 16A", "a": 3, "s": 1, "w": 1.2, "v": 1.8}, {"id": 118, "name": "Silicone Sealant", "a": 3, "s": 4, "w": 1.5, "v": 2.5}, {"id": 119, "name": "Pressure Gauge", "a": 3, "s": 6, "w": 1.3, "v": 2.1}, {"id": 120, "name": "Limit Switch Pack", "a": 4, "s": 4, "w": 0.5, "v": 0.9}, {"id": 121, "name": "Rubber Gasket Set", "a": 4, "s": 7, "w": 1.0, "v": 2.0}, {"id": 122, "name": "DIN Rail Terminal", "a": 5, "s": 1, "w": 0.9, "v": 1.4}, {"id": 123, "name": "Industrial Fuse Box", "a": 5, "s": 4, "w": 2.3, "v": 3.6}, {"id": 124, "name": "Cable Gland Kit", "a": 5, "s": 7, "w": 1.6, "v": 2.8}];
+    const SAMPLE_ORDERS = [{"id": 1001, "items": [{"pid": 104, "qty": 1}, {"pid": 101, "qty": 1}, {"pid": 124, "qty": 1}, {"pid": 109, "qty": 2}]}, {"id": 1002, "items": [{"pid": 103, "qty": 1}, {"pid": 119, "qty": 1}, {"pid": 114, "qty": 1}, {"pid": 102, "qty": 1}]}, {"id": 1003, "items": [{"pid": 123, "qty": 2}, {"pid": 121, "qty": 1}]}, {"id": 1004, "items": [{"pid": 119, "qty": 2}, {"pid": 109, "qty": 1}, {"pid": 101, "qty": 1}]}, {"id": 1005, "items": [{"pid": 105, "qty": 1}, {"pid": 107, "qty": 1}, {"pid": 111, "qty": 1}]}, {"id": 1006, "items": [{"pid": 120, "qty": 2}, {"pid": 109, "qty": 1}, {"pid": 102, "qty": 3}]}, {"id": 1007, "items": [{"pid": 103, "qty": 2}, {"pid": 118, "qty": 1}, {"pid": 110, "qty": 2}]}, {"id": 1008, "items": [{"pid": 107, "qty": 2}, {"pid": 123, "qty": 2}, {"pid": 103, "qty": 3}, {"pid": 102, "qty": 2}]}, {"id": 1009, "items": [{"pid": 113, "qty": 1}, {"pid": 109, "qty": 2}]}, {"id": 1010, "items": [{"pid": 112, "qty": 2}, {"pid": 107, "qty": 2}]}, {"id": 1011, "items": [{"pid": 121, "qty": 1}, {"pid": 103, "qty": 1}, {"pid": 120, "qty": 1}, {"pid": 106, "qty": 1}]}, {"id": 1012, "items": [{"pid": 123, "qty": 1}, {"pid": 118, "qty": 2}, {"pid": 108, "qty": 1}, {"pid": 122, "qty": 2}]}, {"id": 1013, "items": [{"pid": 113, "qty": 1}, {"pid": 109, "qty": 3}, {"pid": 103, "qty": 2}]}, {"id": 1014, "items": [{"pid": 107, "qty": 1}, {"pid": 121, "qty": 3}, {"pid": 116, "qty": 1}]}, {"id": 1015, "items": [{"pid": 105, "qty": 1}, {"pid": 108, "qty": 1}, {"pid": 124, "qty": 1}]}, {"id": 1016, "items": [{"pid": 113, "qty": 1}, {"pid": 112, "qty": 1}, {"pid": 108, "qty": 1}, {"pid": 105, "qty": 1}]}, {"id": 1017, "items": [{"pid": 106, "qty": 1}, {"pid": 122, "qty": 1}, {"pid": 114, "qty": 3}, {"pid": 120, "qty": 1}]}, {"id": 1018, "items": [{"pid": 101, "qty": 2}, {"pid": 122, "qty": 1}, {"pid": 124, "qty": 1}, {"pid": 104, "qty": 1}]}, {"id": 1019, "items": [{"pid": 110, "qty": 1}, {"pid": 114, "qty": 1}]}, {"id": 1020, "items": [{"pid": 124, "qty": 1}, {"pid": 109, "qty": 1}, {"pid": 117, "qty": 1}, {"pid": 106, "qty": 2}]}, {"id": 1021, "items": [{"pid": 120, "qty": 2}, {"pid": 107, "qty": 1}, {"pid": 105, "qty": 2}, {"pid": 112, "qty": 1}]}, {"id": 1022, "items": [{"pid": 120, "qty": 1}, {"pid": 111, "qty": 1}]}, {"id": 1023, "items": [{"pid": 110, "qty": 1}, {"pid": 108, "qty": 1}, {"pid": 102, "qty": 1}]}, {"id": 1024, "items": [{"pid": 116, "qty": 1}, {"pid": 103, "qty": 1}, {"pid": 118, "qty": 1}, {"pid": 105, "qty": 1}]}, {"id": 1025, "items": [{"pid": 114, "qty": 2}, {"pid": 107, "qty": 2}, {"pid": 118, "qty": 1}, {"pid": 124, "qty": 2}]}, {"id": 1026, "items": [{"pid": 115, "qty": 1}, {"pid": 117, "qty": 1}, {"pid": 104, "qty": 1}]}, {"id": 1027, "items": [{"pid": 108, "qty": 2}, {"pid": 119, "qty": 1}, {"pid": 101, "qty": 1}, {"pid": 103, "qty": 1}]}, {"id": 1028, "items": [{"pid": 103, "qty": 1}, {"pid": 117, "qty": 1}, {"pid": 108, "qty": 1}]}, {"id": 1029, "items": [{"pid": 119, "qty": 1}, {"pid": 116, "qty": 1}, {"pid": 108, "qty": 1}, {"pid": 114, "qty": 1}]}, {"id": 1030, "items": [{"pid": 124, "qty": 2}, {"pid": 102, "qty": 1}, {"pid": 122, "qty": 1}]}];
+    const PROD_MAP = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
+
+    const AISLE_SPACING = 3.0;
+    const SHELF_SPACING = 2.0;
+    const WALK_SPEED = 1.2;
+    const PICK_TIME_SEC = 15.0;
+
+    function manhattan(a1, s1, a2, s2) {
+      return Math.abs(a1 - a2) * AISLE_SPACING + Math.abs(s1 - s2) * SHELF_SPACING;
+    }
+
+    /* --- Tab Switching --- */
+    const tabs = [
+      ["tab-bench-btn", "panel-bench"],
+      ["tab-sim-btn", "panel-sim"],
+      ["tab-data-btn", "panel-data"]
+    ];
+    tabs.forEach(([btnId, panelId]) => {
+      document.getElementById(btnId).addEventListener("click", () => {
+        tabs.forEach(([b, p]) => {
+          document.getElementById(b).classList.toggle("active", b === btnId);
+          document.getElementById(p).classList.toggle("active", p === panelId);
+        });
+      });
+    });
+
+    /* --- Render Tab 1: C11 1,000-Order Benchmark --- */
+    function renderBenchmark() {
+      const s = C_RESULTS.summary;
+      const timeSavedPct = (100 * (s.single_time_min - s.sav_time_min) / s.single_time_min).toFixed(1);
+      const cards = [
+        ["Dataset Processed", s.orders.toLocaleString() + " Orders", s.products + " SKUs (" + s.skipped_orders + " oversized skipped)", false],
+        ["Batched Pick Runs", s.batch_runs + " Runs", "Down from " + s.single_runs + " single runs (-66.1%)", false],
+        ["Savings Distance Cut", "-" + s.sav_dist_saved_pct + "%", s.single_dist_m.toLocaleString() + " m -> " + s.sav_dist_m.toLocaleString() + " m", true],
+        ["C11 Execution Time", s.runtime_ms + " ms", "Time saved: " + timeSavedPct + "% (" + s.sav_time_min + " min)", true]
+      ];
+      document.getElementById("summary-cards").innerHTML = cards.map(([lbl, val, sub, acc]) => `
+        <div class="stat-card ${acc ? "accent" : ""}">
+          <div class="stat-label">${lbl}</div>
+          <div class="stat-value">${val}</div>
+          <div class="stat-sub">${sub}</div>
+        </div>
+      `).join("");
+
+      const maxD = s.single_dist_m;
+      const bars = [
+        ["Single-Order Picking (Baseline)", s.single_dist_m, "base", "0.0%"],
+        ["Batched + Nearest-Neighbor", s.nn_dist_m, "", "-" + s.nn_dist_saved_pct + "%"],
+        ["Batched + Clarke-Wright Savings", s.sav_dist_m, "sav", "-" + s.sav_dist_saved_pct + "%"]
+      ];
+      document.getElementById("comparison-bars").innerHTML = bars.map(([name, dist, cls, pct]) => `
+        <div class="bar-row">
+          <div class="bar-head"><span><strong>${name}</strong></span><span>${dist.toLocaleString()} m (${pct})</span></div>
+          <div class="bar-track"><div class="bar-fill ${cls}" style="width: ${(dist / maxD * 100).toFixed(1)}%"></div></div>
+        </div>
+      `).join("");
+
+      const nnTimeSaved = (100 * (s.single_time_min - s.nn_time_min) / s.single_time_min).toFixed(1);
+      document.getElementById("summary-table-body").innerHTML = `
+        <tr>
+          <td>Single-Order Picking</td>
+          <td class="num">${s.single_runs}</td>
+          <td class="num">${s.single_stops}</td>
+          <td class="num">${s.single_dist_m.toFixed(1)}</td>
+          <td class="num">${s.single_time_min.toFixed(2)}</td>
+          <td class="num">0.0%</td>
+        </tr>
+        <tr>
+          <td>Batched + Nearest-Neighbor</td>
+          <td class="num">${s.batch_runs}</td>
+          <td class="num">${s.batch_stops}</td>
+          <td class="num">${s.nn_dist_m.toFixed(1)}</td>
+          <td class="num">${s.nn_time_min.toFixed(2)}</td>
+          <td class="num">${s.nn_dist_saved_pct}% (${nnTimeSaved}% time)</td>
+        </tr>
+        <tr>
+          <td><strong>Batched + Clarke-Wright Savings</strong></td>
+          <td class="num"><strong>${s.batch_runs}</strong></td>
+          <td class="num"><strong>${s.batch_stops}</strong></td>
+          <td class="num"><strong>${s.sav_dist_m.toFixed(1)}</strong></td>
+          <td class="num"><strong>${s.sav_time_min.toFixed(2)}</strong></td>
+          <td class="num"><strong>${s.sav_dist_saved_pct}% (${timeSavedPct}% time)</strong></td>
+        </tr>
+      `;
+
+      const sel = document.getElementById("batch-select");
+      sel.innerHTML = C_RESULTS.sample_batches.map((b, i) =>
+        `<option value="${i}">Batch #${b.batch_id} (${b.orders.length} orders, ${b.stops} stops)</option>`
+      ).join("");
+      sel.addEventListener("change", drawSelectedBatch);
+      document.getElementById("algo-select").addEventListener("change", drawSelectedBatch);
+      drawSelectedBatch();
+    }
+
+    function drawWarehouseGrid(canvas, route) {
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const padL = 46, padT = 30, padR = 18, padB = 18;
+      const cols = 8, rows = 6;
+      const cellW = (W - padL - padR) / cols;
+      const cellH = (H - padT - padB) / rows;
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      for (let r = 0; r <= rows; r++) {
+        const y = padT + r * cellH;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      }
+      for (let c = 0; c <= cols; c++) {
+        const x = padL + c * cellW;
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+      }
+
+      ctx.fillStyle = "#475569";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      for (let c = 0; c < cols; c++) ctx.fillText("S" + c, padL + c * cellW + cellW / 2, 18);
+      for (let r = 0; r < rows; r++) ctx.fillText("A" + r, 22, padT + r * cellH + cellH / 2 + 4);
+
+      function center(a, s) {
+        return [padL + s * cellW + cellW / 2, padT + a * cellH + cellH / 2];
+      }
+
+      /* Background product cells */
+      PRODUCTS.forEach(p => {
+        const [cx, cy] = center(p.a, p.s);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(cx - 22, cy - 11, 44, 22);
+        ctx.fillStyle = "#475569";
+        ctx.font = "10px sans-serif";
+        ctx.fillText("P" + p.id, cx, cy + 3);
+      });
+
+      /* Orthogonal Manhattan route */
+      let prev = [0, 0];
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([]);
+      route.forEach(st => {
+        const [x1, y1] = center(prev[0], prev[1]);
+        const [x2, y2] = center(st.a, st.s);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        prev = [st.a, st.s];
+      });
+      if (route.length > 0) {
+        const [x1, y1] = center(prev[0], prev[1]);
+        const [x2, y2] = center(0, 0);
+        ctx.strokeStyle = "#1b3a4b";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      /* Depot box */
+      const [dx, dy] = center(0, 0);
+      ctx.fillStyle = "#1b3a4b";
+      ctx.fillRect(dx - 24, dy - 12, 48, 24);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillText("DEPOT", dx, dy + 4);
+
+      /* Active stops */
+      route.forEach((st, idx) => {
+        const [cx, cy] = center(st.a, st.s);
+        ctx.fillStyle = "#fef3c7";
+        ctx.strokeStyle = "#d97706";
+        ctx.lineWidth = 2;
+        ctx.fillRect(cx - 26, cy - 12, 52, 24);
+        ctx.strokeRect(cx - 26, cy - 12, 52, 24);
+        ctx.fillStyle = "#92400e";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText((idx + 1) + ":P" + st.id, cx, cy + 4);
+      });
+    }
+
+    function drawSelectedBatch() {
+      const idx = parseInt(document.getElementById("batch-select").value, 10) || 0;
+      const algo = document.getElementById("algo-select").value;
+      const b = C_RESULTS.sample_batches[idx];
+      const route = algo === "sav" ? b.sav_route : b.nn_route;
+      const dist = algo === "sav" ? b.sav_dist : b.nn_dist;
+      const timeMin = ((dist / WALK_SPEED + route.length * PICK_TIME_SEC) / 60).toFixed(2);
+
+      document.getElementById("batch-meta-badge").textContent =
+        `Orders: #${b.orders.join(", #")} | ${b.weight_kg} kg, ${b.volume_l} L | Dist: ${dist} m (${timeMin} min)`;
+
+      drawWarehouseGrid(document.getElementById("warehouse-canvas"), route);
+
+      document.getElementById("route-steps-body").innerHTML = route.map((st, i) => {
+        const prod = PROD_MAP[st.id];
+        return `<tr>
+          <td>${i + 1}</td>
+          <td><strong>P${st.id}</strong> ${prod ? prod.name : ""}</td>
+          <td>A${st.a}, S${st.s}</td>
+          <td class="num">${st.q}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    /* --- Tab 2: Live JS Simulator (mirrors C11 FFD + NN + Savings) --- */
+    let simOrders = [];
+    let nextSimId = 2001;
+
+    function calcOrderTotals(items) {
+      let w = 0, v = 0;
+      items.forEach(it => {
+        const p = PROD_MAP[it.pid];
+        if (p) { w += p.w * it.qty; v += p.v * it.qty; }
+      });
+      return { w, v };
+    }
+
+    function routeNN(stops) {
+      const used = new Array(stops.length).fill(false);
+      let ca = 0, cs = 0, dist = 0;
+      for (let step = 0; step < stops.length; step++) {
+        let best = -1, bestD = 1e18;
+        for (let i = 0; i < stops.length; i++) {
+          if (!used[i]) {
+            const d = manhattan(ca, cs, stops[i].a, stops[i].s);
+            if (d < bestD) { bestD = d; best = i; }
+          }
+        }
+        used[best] = true; dist += bestD;
+        ca = stops[best].a; cs = stops[best].s;
+      }
+      return dist + manhattan(ca, cs, 0, 0);
+    }
+
+    function routeSavings(stops) {
+      const n = stops.length;
+      if (n === 0) return 0;
+      if (n === 1) return 2 * manhattan(0, 0, stops[0].a, stops[0].s);
+      const pairs = [];
+      for (let i = 0; i < n; i++) {
+        const di = manhattan(0, 0, stops[i].a, stops[i].s);
+        for (let j = i + 1; j < n; j++) {
+          const dj = manhattan(0, 0, stops[j].a, stops[j].s);
+          const dij = manhattan(stops[i].a, stops[i].s, stops[j].a, stops[j].s);
+          pairs.push({ i, j, sav: di + dj - dij });
+        }
+      }
+      pairs.sort((a, b) => b.sav - a.sav);
+      const deg = new Array(n).fill(0);
+      const adj = Array.from({ length: n }, () => []);
+      const comp = Array.from({ length: n }, (_, i) => i);
+      let edges = 0;
+      for (const p of pairs) {
+        if (edges === n - 1) break;
+        if (deg[p.i] < 2 && deg[p.j] < 2 && comp[p.i] !== comp[p.j]) {
+          adj[p.i].push(p.j); adj[p.j].push(p.i);
+          deg[p.i]++; deg[p.j]++;
+          const oldC = comp[p.j], newC = comp[p.i];
+          for (let m = 0; m < n; m++) if (comp[m] === oldC) comp[m] = newC;
+          edges++;
+        }
+      }
+      let start = deg.findIndex(d => d === 1);
+      if (start < 0) start = 0;
+      const seq = [];
+      let prev = -1, cur = start;
+      for (let step = 0; step < n; step++) {
+        seq.push(cur);
+        const nxt = adj[cur][0] !== prev ? adj[cur][0] : adj[cur][1];
+        prev = cur; cur = nxt;
+      }
+      let d = manhattan(0, 0, stops[seq[0]].a, stops[seq[0]].s);
+      for (let i = 0; i < n - 1; i++) {
+        d += manhattan(stops[seq[i]].a, stops[seq[i]].s, stops[seq[i + 1]].a, stops[seq[i + 1]].s);
+      }
+      return d + manhattan(stops[seq[n - 1]].a, stops[seq[n - 1]].s, 0, 0);
+    }
+
+    function showSimStatus(msg) {
+      const el = document.getElementById("sim-status");
+      el.textContent = msg;
+      el.classList.add("show");
+    }
+
+    function renderSimOrders() {
+      document.getElementById("sim-order-count").textContent = simOrders.length;
+      document.getElementById("sim-orders-body").innerHTML = simOrders.map(o => {
+        const t = calcOrderTotals(o.items);
+        const desc = o.items.map(it => `P${it.pid}&times;${it.qty}`).join(", ");
+        return `<tr><td>#${o.id}</td><td>${desc}</td><td class="num">${t.w.toFixed(1)}</td><td class="num">${t.v.toFixed(1)}</td></tr>`;
+      }).join("") || '<tr><td colspan="4" style="color:#6b7280;">No orders loaded. Click "Load 12 Sample Orders" or add one above.</td></tr>';
+    }
+
+    function runLiveSim() {
+      if (simOrders.length === 0) {
+        showSimStatus("Add at least one order first.");
+        return;
+      }
+      const maxW = parseFloat(document.getElementById("sim-max-w").value) || 25;
+      const maxV = parseFloat(document.getElementById("sim-max-v").value) || 60;
+
+      let singleDist = 0, singleStops = 0;
+      const enriched = simOrders.map(o => {
+        const t = calcOrderTotals(o.items);
+        const stops = o.items.map(it => ({ ...PROD_MAP[it.pid], q: it.qty }));
+        singleDist += routeNN(stops);
+        singleStops += stops.length;
+        return { ...o, w: t.w, v: t.v };
+      });
+
+      const sorted = [...enriched].sort((a, b) => b.w - a.w);
+      const batches = [];
+      let skipped = 0;
+      for (const ord of sorted) {
+        if (ord.w > maxW || ord.v > maxV) { skipped++; continue; }
+        let placed = false;
+        for (const b of batches) {
+          if (b.w + ord.w <= maxW && b.v + ord.v <= maxV) {
+            b.orders.push(ord); b.w += ord.w; b.v += ord.v; placed = true; break;
+          }
+        }
+        if (!placed) batches.push({ orders: [ord], w: ord.w, v: ord.v });
+      }
+
+      let nnDist = 0, savDist = 0, batchStops = 0;
+      const manifestRows = batches.map((b, idx) => {
+        const smap = new Map();
+        b.orders.forEach(o => o.items.forEach(it => {
+          const cur = smap.get(it.pid) || { ...PROD_MAP[it.pid], q: 0 };
+          cur.q += it.qty;
+          smap.set(it.pid, cur);
+        }));
+        const stops = Array.from(smap.values());
+        const dNN = routeNN(stops);
+        const dSav = routeSavings(stops);
+        nnDist += dNN; savDist += dSav; batchStops += stops.length;
+        return `<tr><td>Batch #${idx + 1}</td><td>${b.orders.map(o => "#" + o.id).join(", ")}</td><td class="num">${b.w.toFixed(1)} kg</td><td class="num">${dNN.toFixed(1)} m</td><td class="num"><strong>${dSav.toFixed(1)} m</strong></td></tr>`;
+      }).join("");
+
+      const savedPct = singleDist > 0 ? (100 * (singleDist - savDist) / singleDist).toFixed(1) : "0.0";
+      document.getElementById("sim-results-box").innerHTML = `
+        <p style="margin-top:0;">
+          <strong>Single-Order:</strong> ${simOrders.length} runs, ${singleDist.toFixed(1)} m<br>
+          <strong>Batched (NN):</strong> ${batches.length} runs, ${nnDist.toFixed(1)} m<br>
+          <strong>Batched (Savings):</strong> ${batches.length} runs, <strong>${savDist.toFixed(1)} m (${savedPct}% saved)</strong>
+          ${skipped > 0 ? `<br><span style="color:#b91c1c;">Skipped ${skipped} oversized order(s).</span>` : ""}
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Batch</th><th>Orders</th><th class="num">Weight</th><th class="num">NN</th><th class="num">Savings</th></tr></thead>
+            <tbody>${manifestRows}</tbody>
+          </table>
+        </div>
+      `;
+      showSimStatus(`Optimized ${simOrders.length} orders into ${batches.length} batch(es) — saved ${savedPct}% distance.`);
+    }
+
+    function initSimulator() {
+      document.getElementById("add-sku-select").innerHTML = PRODUCTS.map(p =>
+        `<option value="${p.id}">P${p.id} - ${p.name} (${p.w} kg)</option>`
+      ).join("");
+
+      document.getElementById("sim-random-btn").addEventListener("click", () => {
+        simOrders = SAMPLE_ORDERS.slice(0, 12).map(o => ({ id: o.id, items: o.items.map(x => ({ ...x })) }));
+        renderSimOrders();
+        runLiveSim();
+      });
+      document.getElementById("sim-clear-btn").addEventListener("click", () => {
+        simOrders = [];
+        renderSimOrders();
+        document.getElementById("sim-results-box").innerHTML = '<p style="color:#6b7280;">Cleared. Load sample orders or add custom orders to run.</p>';
+        showSimStatus("Order queue cleared.");
+      });
+      document.getElementById("add-order-btn").addEventListener("click", () => {
+        const pid = parseInt(document.getElementById("add-sku-select").value, 10);
+        const qty = Math.max(1, parseInt(document.getElementById("add-qty-input").value, 10) || 1);
+        simOrders.push({ id: nextSimId++, items: [{ pid, qty }] });
+        renderSimOrders();
+        runLiveSim();
+      });
+      document.getElementById("sim-run-btn").addEventListener("click", runLiveSim);
+
+      simOrders = SAMPLE_ORDERS.slice(0, 12).map(o => ({ id: o.id, items: o.items.map(x => ({ ...x })) }));
+      renderSimOrders();
+      runLiveSim();
+    }
+
+    /* --- Tab 3: Catalog & Dataset --- */
+    function renderCatalog(filterText) {
+      const q = (filterText || "").toLowerCase();
+      const rows = PRODUCTS.filter(p =>
+        String(p.id).includes(q) || p.name.toLowerCase().includes(q)
+      ).map(p => `
+        <tr>
+          <td><strong>P${p.id}</strong></td>
+          <td>${p.name}</td>
+          <td>Aisle ${p.a}</td>
+          <td>Shelf ${p.s}</td>
+          <td class="num">${p.w.toFixed(1)}</td>
+          <td class="num">${p.v.toFixed(1)}</td>
+        </tr>
+      `).join("");
+      document.getElementById("catalog-table-body").innerHTML = rows || '<tr><td colspan="6">No matching products.</td></tr>';
+    }
+
+    function initDatasetTab() {
+      renderCatalog("");
+      document.getElementById("catalog-search").addEventListener("input", e => renderCatalog(e.target.value));
+      document.getElementById("sample-orders-body").innerHTML = SAMPLE_ORDERS.map(o => {
+        const t = calcOrderTotals(o.items);
+        const txt = o.items.map(it => `P${it.pid}&times;${it.qty}`).join(", ");
+        return `<tr><td>#${o.id}</td><td>${txt}</td><td class="num">${t.w.toFixed(1)}</td><td class="num">${t.v.toFixed(1)}</td></tr>`;
+      }).join("");
+    }
+
+    renderBenchmark();
+    initSimulator();
+    initDatasetTab();
+  </script>
+</body>
+</html>
